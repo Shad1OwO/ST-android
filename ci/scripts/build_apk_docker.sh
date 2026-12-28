@@ -128,29 +128,33 @@ docker run --rm \
   '
 
 APK_PATH=""
+IS_RELEASE_APK=0
 if [ -f "${ROOT_DIR}/app/build/outputs/apk/release/app-release.apk" ]; then
   APK_PATH="${ROOT_DIR}/app/build/outputs/apk/release/app-release.apk"
+  IS_RELEASE_APK=1
 elif [ -f "${ROOT_DIR}/app/build/outputs/apk/debug/app-debug.apk" ]; then
   APK_PATH="${ROOT_DIR}/app/build/outputs/apk/debug/app-debug.apk"
 fi
 
-if [ -n "${APK_PATH}" ] && [[ "${APK_PATH}" == */release/* ]]; then
+if [ -n "${APK_PATH}" ]; then
   VERSION_LABEL="${VERSION_NAME:-}"
   if [ -z "${VERSION_LABEL}" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
     VERSION_LABEL="${GITHUB_REF_NAME#refs/tags/}"
   fi
   VERSION_LABEL="${VERSION_LABEL#v}"
-  if [ -n "${VERSION_LABEL}" ]; then
-    mkdir -p "${ROOT_DIR}/out"
-    RELEASE_NAME="ST-android-${VERSION_LABEL}.apk"
-    cp -f "${APK_PATH}" "${ROOT_DIR}/out/${RELEASE_NAME}"
-    printf '\nAPK: %s\n' "${ROOT_DIR}/out/${RELEASE_NAME}"
-    exit 0
+  if [ -z "${VERSION_LABEL}" ]; then
+    VERSION_LABEL="${ST_BRANCH:-next}"
   fi
-fi
-
-if [ -n "${APK_PATH}" ]; then
-  printf '\nAPK: %s\n' "${APK_PATH}"
+  SAFE_LABEL="$(printf '%s' "${VERSION_LABEL}" | tr '/ ' '--')"
+  mkdir -p "${ROOT_DIR}/out"
+  rm -f "${ROOT_DIR}"/out/*.apk
+  if [ "${IS_RELEASE_APK}" = "1" ]; then
+    OUT_APK_NAME="ST-android-${SAFE_LABEL}.apk"
+  else
+    OUT_APK_NAME="ST-android-${SAFE_LABEL}-debug.apk"
+  fi
+  cp -f "${APK_PATH}" "${ROOT_DIR}/out/${OUT_APK_NAME}"
+  printf '\nAPK: %s\n' "${ROOT_DIR}/out/${OUT_APK_NAME}"
 else
   printf '\nAPK not found\n'
   exit 1

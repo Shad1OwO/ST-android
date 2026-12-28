@@ -485,6 +485,7 @@ internal class UpdateManager(
                     if (item.optBoolean("draft", false)) continue
                     val prerelease = item.optBoolean("prerelease", false)
                     val parsed = parseReleaseObject(item) ?: continue
+                    if (parsed.apkAssetUrl.isNullOrBlank()) continue
                     if (prerelease && latestPrerelease == null) {
                         latestPrerelease = parsed
                     } else if (!prerelease && latestStable == null) {

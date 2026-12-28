@@ -13,6 +13,19 @@ on:
         options:
           - next
           - uxplus
+      publish_release:
+        description: 'Publish the built APK directly to GitHub Releases'
+        type: boolean
+        default: true
+      release_tag:
+        description: 'Optional GitHub Release tag (defaults to v0.6.0-<st_branch>.<run_number>)'
+        type: string
+        required: false
+        default: ''
+      prerelease:
+        description: 'Mark GitHub Release as a pre-release'
+        type: boolean
+        default: false
       reuse_prebuilt_node:
         description: 'Reuse prebuilt Node v24.22.1 arm64 binary from Sanitised/ST-android v0.5.1 when cache is cold (avoids ~2.5h Node compile)'
         type: boolean
@@ -31,7 +44,10 @@ jobs:
           submodules: false
 
       - name: Checkout node submodule
-        run: git submodule update --init --depth 1 node
+        run: |
+          if ! git submodule update --init --depth 1 node; then
+            git submodule update --init node
+          fi
 
       - name: Checkout Shad1OwO/SillyTavern (${{ inputs.st_branch || 'next' }})
         uses: actions/checkout@v4
@@ -41,11 +57,54 @@ jobs:
           path: SillyTavern
           fetch-depth: 1
 
-      - name: Set release version
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Resolve version and release metadata
+        id: meta
+        env:
+          INPUT_ST_BRANCH: ${{ inputs.st_branch || 'next' }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          echo "VERSION_NAME=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          set -euo pipefail
+          ST_BRANCH="${INPUT_ST_BRANCH:-next}"
+          ST_SHA="$(git -C SillyTavern rev-parse --short=7 HEAD)"
+          ST_VERSION="$(node -p "require('./SillyTavern/package.json').version")"
+
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+            SHOULD_RELEASE="true"
+            if [[ "${RELEASE_TAG}" == *-* ]]; then
+              IS_PRERELEASE="true"
+            else
+              IS_PRERELEASE="false"
+            fi
+          else
+            if [ "${INPUT_PUBLISH_RELEASE}" = "false" ]; then
+              SHOULD_RELEASE="false"
+            else
+              SHOULD_RELEASE="true"
+            fi
+            if [ -n "${INPUT_RELEASE_TAG}" ]; then
+              RELEASE_TAG="${INPUT_RELEASE_TAG}"
+            else
+              RELEASE_TAG="v0.6.0-${ST_BRANCH}.${GITHUB_RUN_NUMBER}"
+            fi
+            if [ "${INPUT_PRERELEASE}" = "true" ]; then
+              IS_PRERELEASE="true"
+            else
+              IS_PRERELEASE="false"
+            fi
+          fi
+
+          echo "ST_BRANCH=${ST_BRANCH}" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=${RELEASE_TAG}" >> "$GITHUB_ENV"
           echo "VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "st_branch=${ST_BRANCH}" >> "$GITHUB_OUTPUT"
+          echo "st_sha=${ST_SHA}" >> "$GITHUB_OUTPUT"
+          echo "st_version=${ST_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
 
       # The Node.js compile takes hours, so the finished binary is cached. The key changes whenever
       # the node submodule commit, the patches, the Node build scripts or the build image change.
@@ -75,7 +134,7 @@ jobs:
       - name: Build APK (Docker)
         run: bash ci/scripts/build_apk_docker.sh
         env:
-          ST_BRANCH: ${{ inputs.st_branch || 'next' }}
+          ST_BRANCH: ${{ steps.meta.outputs.st_branch }}
           SKIP_NODE_BUILD: ${{ (steps.nodecache.outputs.cache-hit == 'true' || steps.prebuilt_node.outputs.ready == 'true') && '1' || '' }}
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -93,14 +152,14 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-apk-${{ inputs.st_branch || 'next' }}
+          name: app-apk-${{ steps.meta.outputs.st_branch }}
           path: |
             out/*.apk
             app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
       - name: Publish rolling web-out-next asset on ST-android
-        if: (inputs.st_branch == 'next' || inputs.st_branch == '') && hashFiles('app/src/main/assets/node_payload/web_out.tar.gz') != ''
+        if: steps.meta.outputs.st_branch == 'next' && hashFiles('app/src/main/assets/node_payload/web_out.tar.gz') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -111,24 +170,51 @@ jobs:
             gh release upload "$TAG" out/web-out-next.tar.gz --clobber
           else
             gh release create "$TAG" out/web-out-next.tar.gz \
+              --target "${GITHUB_SHA}" \
               --prerelease \
               --title "Prebuilt Static Web UI (next)" \
-              --notes "Prebuilt static web/out bundle for Shad1OwO/SillyTavern \`next\` branch, used by ST-android for on-device branch switching."
+              --notes "Prebuilt static web/out bundle for Shad1OwO/SillyTavern \`next\` (${{ steps.meta.outputs.st_sha }}), used by ST-android for on-device branch switching."
           fi
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        id: release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: out/*.apk
-          name: ST-android ${{ github.ref_name }}
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          draft: ${{ contains(github.ref_name, '-') }}
-
-      - name: Publish pre-release after asset upload
-        if: startsWith(github.ref, 'refs/tags/') && contains(github.ref_name, '-')
+      - name: Publish APK to GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "${GITHUB_REF_NAME}" --draft=false --prerelease
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.release_tag }}"
+          ST_BRANCH="${{ steps.meta.outputs.st_branch }}"
+          ST_VERSION="${{ steps.meta.outputs.st_version }}"
+          ST_SHA="${{ steps.meta.outputs.st_sha }}"
+          IS_PRERELEASE="${{ steps.meta.outputs.is_prerelease }}"
+
+          shopt -s nullglob
+          APK_FILES=(out/*.apk)
+          if [ "${#APK_FILES[@]}" -eq 0 ]; then
+            echo "No APK found in out/ to publish" >&2
+            exit 1
+          fi
+
+          NOTES="$(printf 'Bundled **Shad1OwO/SillyTavern** `%s` (`%s`, commit `%s`).\n\n- Built-in fullscreen WebView + external browser toggle\n- One-tap branch switching between `next` and `uxplus` in **Manage ST**\n- Full `isomorphic-git` extension & plugin support on Android\n' "${ST_BRANCH}" "${ST_VERSION}" "${ST_SHA}")"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${APK_FILES[@]}" --clobber
+            gh release edit "$TAG" \
+              --title "ST-android ${TAG} (${ST_BRANCH})" \
+              --notes "${NOTES}"
+          else
+            CREATE_ARGS=(
+              "$TAG"
+              "${APK_FILES[@]}"
+              --target "${GITHUB_SHA}"
+              --title "ST-android ${TAG} (${ST_BRANCH})"
+              --notes "${NOTES}"
+              --generate-notes
+            )
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              CREATE_ARGS+=(--prerelease)
+            else
+              CREATE_ARGS+=(--latest)
+            fi
+            gh release create "${CREATE_ARGS[@]}"
+          fi
