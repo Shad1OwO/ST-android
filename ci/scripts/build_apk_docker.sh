@@ -51,6 +51,8 @@ fi
 if [ -n "${SKIP_WEB_BUILD:-}" ]; then
   DOCKER_ENV_ARGS+=(-e "SKIP_WEB_BUILD=${SKIP_WEB_BUILD}")
 fi
+BUILD_MODE="${BUILD_MODE:-release}"
+DOCKER_ENV_ARGS+=(-e "BUILD_MODE=${BUILD_MODE}")
 
 docker run --rm \
   -u "$(id -u):$(id -g)" \
@@ -60,6 +62,7 @@ docker run --rm \
   "${IMAGE_NAME}" \
   bash -lc '\
     set -euo pipefail; \
+    trap "rm -f /workspace/ci/keystore/release.jks" EXIT; \
     export HOME="/workspace/.home"; \
     export NPM_CONFIG_CACHE="${NPM_CONFIG_CACHE:-/tmp/.npm}"; \
     export GRADLE_USER_HOME="${GRADLE_USER_HOME:-/workspace/.gradle}"; \
@@ -67,16 +70,19 @@ docker run --rm \
     unset ANDROID_SDK_HOME ANDROID_PREFS_ROOT; \
     mkdir -p "$HOME" "$NPM_CONFIG_CACHE" "$GRADLE_USER_HOME" "$ANDROID_USER_HOME"; \
     touch "$ANDROID_USER_HOME/repositories.cfg" 2>/dev/null || true; \
-    BUILD_MODE="debug"; \
-    if [ -n "${RELEASE_KEYSTORE_B64:-}" ]; then \
+    BUILD_MODE="${BUILD_MODE:-release}"; \
+    if [ "$BUILD_MODE" = "release" ]; then \
+      if [ -z "${RELEASE_KEYSTORE_B64:-}" ] || [ -z "${RELEASE_STORE_PASSWORD:-}" ] || [ -z "${RELEASE_KEY_ALIAS:-}" ]; then \
+        echo "Release build requires RELEASE_KEYSTORE_B64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_ALIAS" >&2; \
+        exit 1; \
+      fi; \
       mkdir -p ci/keystore; \
       echo "$RELEASE_KEYSTORE_B64" | base64 -d > ci/keystore/release.jks; \
       chmod 600 ci/keystore/release.jks; \
       export RELEASE_STORE_FILE="/workspace/ci/keystore/release.jks"; \
-      if [ -z "${RELEASE_KEY_PASSWORD:-}" ] && [ -n "${RELEASE_STORE_PASSWORD:-}" ]; then \
+      if [ -z "${RELEASE_KEY_PASSWORD:-}" ]; then \
         export RELEASE_KEY_PASSWORD="$RELEASE_STORE_PASSWORD"; \
       fi; \
-      BUILD_MODE="release"; \
     fi; \
     NDK_ROOT="${ANDROID_NDK_HOME:-}"; \
     if [ -z "$NDK_ROOT" ]; then \
@@ -121,17 +127,21 @@ docker run --rm \
       app/src/main/jniLibs/arm64-v8a/libc++_shared.so; \
     bash ci/scripts/build_st_bundle.sh; \
     if [ "$BUILD_MODE" = "release" ]; then \
+      rm -f app/build/outputs/apk/release/*.apk; \
       gradle :app:assembleRelease --stacktrace --no-daemon; \
     else \
+      rm -f app/build/outputs/apk/debug/*.apk; \
       gradle :app:assembleDebug --stacktrace --no-daemon; \
     fi; \
   '
 
 APK_PATH=""
 IS_RELEASE_APK=0
-if [ -f "${ROOT_DIR}/app/build/outputs/apk/release/app-release.apk" ]; then
-  APK_PATH="${ROOT_DIR}/app/build/outputs/apk/release/app-release.apk"
-  IS_RELEASE_APK=1
+if [ "${BUILD_MODE}" = "release" ]; then
+  if [ -f "${ROOT_DIR}/app/build/outputs/apk/release/app-release.apk" ]; then
+    APK_PATH="${ROOT_DIR}/app/build/outputs/apk/release/app-release.apk"
+    IS_RELEASE_APK=1
+  fi
 elif [ -f "${ROOT_DIR}/app/build/outputs/apk/debug/app-debug.apk" ]; then
   APK_PATH="${ROOT_DIR}/app/build/outputs/apk/debug/app-debug.apk"
 fi
@@ -156,6 +166,6 @@ if [ -n "${APK_PATH}" ]; then
   cp -f "${APK_PATH}" "${ROOT_DIR}/out/${OUT_APK_NAME}"
   printf '\nAPK: %s\n' "${ROOT_DIR}/out/${OUT_APK_NAME}"
 else
-  printf '\nAPK not found\n'
+  printf '\nAPK not found for BUILD_MODE=%s\n' "${BUILD_MODE}" >&2
   exit 1
 fi

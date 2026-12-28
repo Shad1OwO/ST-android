@@ -134,6 +134,7 @@ jobs:
       - name: Build APK (Docker)
         run: bash ci/scripts/build_apk_docker.sh
         env:
+          BUILD_MODE: release
           ST_BRANCH: ${{ steps.meta.outputs.st_branch }}
           SKIP_NODE_BUILD: ${{ (steps.nodecache.outputs.cache-hit == 'true' || steps.prebuilt_node.outputs.ready == 'true') && '1' || '' }}
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
@@ -155,7 +156,7 @@ jobs:
           name: app-apk-${{ steps.meta.outputs.st_branch }}
           path: |
             out/*.apk
-            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: Publish rolling web-out-next asset on ST-android

@@ -25,7 +25,7 @@ android {
         && !releaseKeyAlias.isNullOrBlank()
 
     defaultConfig {
-        applicationId = "com.shawow.stnext"
+        applicationId = "com.shawow.stnext.dev"
         minSdk = 26
         targetSdk = 36
 
@@ -71,7 +71,7 @@ android {
     buildTypes {
         debug {
             versionNameSuffix = "-dev"
-            applicationIdSuffix = ".dev"
+            applicationIdSuffix = ".debug"
             resValue("string", "app_name", "st-next")
         }
         release {
