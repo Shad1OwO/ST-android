@@ -25,7 +25,7 @@ android {
         && !releaseKeyAlias.isNullOrBlank()
 
     defaultConfig {
-        applicationId = "com.shadwow.st.extended"
+        applicationId = "com.shawow.stnext"
         minSdk = 26
         targetSdk = 36
 
@@ -72,7 +72,7 @@ android {
         debug {
             versionNameSuffix = "-dev"
             applicationIdSuffix = ".dev"
-            resValue("string", "app_name", "ST dev")
+            resValue("string", "app_name", "st-next")
         }
         release {
             isMinifyEnabled = false

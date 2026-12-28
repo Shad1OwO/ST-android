@@ -149,9 +149,9 @@ if [ -n "${APK_PATH}" ]; then
   mkdir -p "${ROOT_DIR}/out"
   rm -f "${ROOT_DIR}"/out/*.apk
   if [ "${IS_RELEASE_APK}" = "1" ]; then
-    OUT_APK_NAME="ST-android-${SAFE_LABEL}.apk"
+    OUT_APK_NAME="st-next-${SAFE_LABEL}.apk"
   else
-    OUT_APK_NAME="ST-android-${SAFE_LABEL}-debug.apk"
+    OUT_APK_NAME="st-next-${SAFE_LABEL}-debug.apk"
   fi
   cp -f "${APK_PATH}" "${ROOT_DIR}/out/${OUT_APK_NAME}"
   printf '\nAPK: %s\n' "${ROOT_DIR}/out/${OUT_APK_NAME}"

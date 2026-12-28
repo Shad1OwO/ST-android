@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ST</string>
+    <string name="app_name">st-next</string>
     <string name="app_title">SillyTavern</string>
     <string name="app_subtitle">for Android</string>
     <string name="app_version_label">v%1$s</string>

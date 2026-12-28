@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ST-android"
+rootProject.name = "st-next"
 include(":app")

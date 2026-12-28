@@ -200,14 +200,14 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${APK_FILES[@]}" --clobber
             gh release edit "$TAG" \
-              --title "ST-android ${TAG} (${ST_BRANCH})" \
+              --title "st-next ${TAG} (${ST_BRANCH})" \
               --notes "${NOTES}"
           else
             CREATE_ARGS=(
               "$TAG"
               "${APK_FILES[@]}"
               --target "${GITHUB_SHA}"
-              --title "ST-android ${TAG} (${ST_BRANCH})"
+              --title "st-next ${TAG} (${ST_BRANCH})"
               --notes "${NOTES}"
               --generate-notes
             )
