@@ -68,4 +68,26 @@ class StaticWebUiHelperTest {
         val empty = tempFolder.newFolder("empty")
         assertNull(StaticWebUiHelper.findExtractedWebOutDir(empty))
     }
+
+    @Test
+    fun `preserveUserStFolders keeps user plugins and global extensions without clobbering bundled ones`() {
+        val oldSt = tempFolder.newFolder("old-st")
+        val newSt = tempFolder.newFolder("new-st")
+
+        File(oldSt, "plugins/my-plugin").mkdirs()
+        File(oldSt, "plugins/my-plugin/index.js").writeText("module.exports = {};")
+        File(oldSt, "public/scripts/extensions/third-party/my-ext").mkdirs()
+        File(oldSt, "public/scripts/extensions/third-party/my-ext/manifest.json").writeText("{\"display_name\":\"My Ext\"}")
+        File(oldSt, "public/scripts/extensions/third-party/bundled-ext").mkdirs()
+        File(oldSt, "public/scripts/extensions/third-party/bundled-ext/v.txt").writeText("old")
+
+        File(newSt, "public/scripts/extensions/third-party/bundled-ext").mkdirs()
+        File(newSt, "public/scripts/extensions/third-party/bundled-ext/v.txt").writeText("new")
+
+        StaticWebUiHelper.preserveUserStFolders(oldSt, newSt)
+
+        assertTrue(File(newSt, "plugins/my-plugin/index.js").exists())
+        assertTrue(File(newSt, "public/scripts/extensions/third-party/my-ext/manifest.json").exists())
+        assertEquals("new", File(newSt, "public/scripts/extensions/third-party/bundled-ext/v.txt").readText())
+    }
 }

@@ -302,6 +302,7 @@ class NodePayload(private val context: Context) {
             extractedRoot.toPath().deleteRecursively()
         }
         if (oldDir.exists()) {
+            StaticWebUiHelper.preserveUserStFolders(previousStDir = oldDir, newStDir = stDir)
             oldDir.toPath().deleteRecursively()
         }
     }
@@ -497,7 +498,10 @@ class NodePayload(private val context: Context) {
                     stRoot.copyRecursively(stDir, overwrite = true)
                     stRoot.toPath().deleteRecursively()
                 }
-                if (oldDir.exists()) oldDir.toPath().deleteRecursively()
+                if (oldDir.exists()) {
+                    StaticWebUiHelper.preserveUserStFolders(previousStDir = oldDir, newStDir = stDir)
+                    oldDir.toPath().deleteRecursively()
+                }
 
                 // 6. Re-create symlinks so user data paths stay correct
                 val configDir = paths.configDir

@@ -49,4 +49,34 @@ internal object StaticWebUiHelper {
         )
         return candidates.firstOrNull { File(it, "index.html").exists() }
     }
+
+    /**
+     * Preserves user-installed server plugins (`plugins/`) and global third-party UI extensions
+     * (`public/scripts/extensions/third-party/`) when replacing `st/` during APK updates or
+     * branch switches (`next` <-> `uxplus`), without overwriting entries bundled in the new tree.
+     */
+    fun preserveUserStFolders(previousStDir: File, newStDir: File) {
+        val relativeDirs = listOf(
+            "plugins",
+            "public/scripts/extensions/third-party"
+        )
+        for (rel in relativeDirs) {
+            val oldSub = File(previousStDir, rel)
+            if (!oldSub.isDirectory) continue
+            val newSub = File(newStDir, rel).also { it.mkdirs() }
+            val entries = oldSub.listFiles() ?: continue
+            for (entry in entries) {
+                if (entry.name == ".gitkeep" || entry.name == "README.md") continue
+                val dest = File(newSub, entry.name)
+                if (dest.exists()) continue
+                runCatching {
+                    when {
+                        entry.isDirectory -> entry.copyRecursively(dest, overwrite = false)
+                        entry.isFile -> entry.copyTo(dest, overwrite = false)
+                    }
+                    Unit
+                }
+            }
+        }
+    }
 }
