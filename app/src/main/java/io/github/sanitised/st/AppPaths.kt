@@ -17,6 +17,7 @@ class AppPaths(private val context: Context) {
     val nodeTmpDir: File get() = File(cacheDir, "node_tmp")
 
     val npmDir: File get() = File(filesDir, "npm")
+    val compatDir: File get() = File(filesDir, "android_compat")
 
     val legacyAppDir: File get() = File(filesDir, "node/app")
 

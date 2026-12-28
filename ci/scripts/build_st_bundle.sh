@@ -8,6 +8,7 @@ OUT_DIR="${ROOT_DIR}/out/st_bundle"
 STAGE_DIR="${OUT_DIR}/st"
 WEB_BUILD_DIR="${OUT_DIR}/web_build"
 ASSET_DIR="${ROOT_DIR}/app/src/main/assets/node_payload"
+COMPAT_SCRIPT="${ASSET_DIR}/android_compat/apply_st_android_compat.mjs"
 LEGAL_ASSET_DIR="${ROOT_DIR}/app/src/main/assets/legal"
 
 if [ ! -d "${ST_DIR}" ] || [ ! -f "${ST_DIR}/server.js" ]; then
@@ -35,6 +36,9 @@ if [ -f "${ST_DIR}/web/package.json" ]; then
       . \
       | tar -C "${WEB_BUILD_DIR}" -xf -
 
+    # Configure static export in the temp copy only (leaves SillyTavern repo untouched)
+    node "${COMPAT_SCRIPT}" --patch-web-config "${WEB_BUILD_DIR}"
+
     npm_cache_dir="${NPM_CONFIG_CACHE:-${TMPDIR:-/tmp}/.npm}"
     export NPM_CONFIG_CACHE="${npm_cache_dir}"
     mkdir -p "${npm_cache_dir}"
@@ -42,11 +46,7 @@ if [ -f "${ST_DIR}/web/package.json" ]; then
     (
       cd "${WEB_BUILD_DIR}"
       npm ci --no-audit --no-fund
-      if [ -f "${WEB_BUILD_DIR}/scripts/build-static.mjs" ]; then
-        npm run build:static
-      else
-        ST_STATIC_EXPORT=1 NODE_ENV= npx next build
-      fi
+      env -u NODE_ENV ./node_modules/.bin/next build
     )
     if [ ! -f "${WEB_BUILD_DIR}/out/index.html" ]; then
       echo "Static web UI build failed: ${WEB_BUILD_DIR}/out/index.html not found"
@@ -80,6 +80,10 @@ if [ -n "${WEB_OUT_READY}" ]; then
   mkdir -p "${STAGE_DIR}/web/out"
   tar -C "${WEB_OUT_READY}" -cf - . | tar -C "${STAGE_DIR}/web/out" -xf -
 fi
+
+# Apply Android compatibility patches (static web/out adapter + isomorphic-git extensions/plugins)
+# strictly to the staged bundle so the SillyTavern source checkout stays completely unmodified.
+node "${COMPAT_SCRIPT}" "${STAGE_DIR}"
 
 cd "${STAGE_DIR}"
 npm_cache_dir="${NPM_CONFIG_CACHE:-${TMPDIR:-/tmp}/.npm}"

@@ -15,19 +15,23 @@ class StaticWebUiHelperTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `candidateDownloadUrls prioritizes branch-specific release then next fallback without duplicates`() {
+    fun `candidateDownloadUrls prioritizes ST-android release then repo release without duplicates`() {
         val urls = StaticWebUiHelper.candidateDownloadUrls("Shad1OwO/SillyTavern", "next")
         assertEquals(
-            listOf("https://github.com/Shad1OwO/SillyTavern/releases/download/web-out-next/web-out-next.tar.gz"),
+            listOf(
+                "https://github.com/Shad1OwO/ST-android/releases/download/web-out-next/web-out-next.tar.gz",
+                "https://github.com/Shad1OwO/SillyTavern/releases/download/web-out-next/web-out-next.tar.gz"
+            ),
             urls
         )
 
         val forkUrls = StaticWebUiHelper.candidateDownloadUrls("other/ST-fork", "feature/ui")
         assertEquals(
             listOf(
+                "https://github.com/Shad1OwO/ST-android/releases/download/web-out-feature-ui/web-out-feature-ui.tar.gz",
                 "https://github.com/other/ST-fork/releases/download/web-out-feature-ui/web-out-feature-ui.tar.gz",
-                "https://github.com/other/ST-fork/releases/download/web-out-next/web-out-next.tar.gz",
-                "https://github.com/Shad1OwO/SillyTavern/releases/download/web-out-next/web-out-next.tar.gz"
+                "https://github.com/Shad1OwO/ST-android/releases/download/web-out-next/web-out-next.tar.gz",
+                "https://github.com/other/ST-fork/releases/download/web-out-next/web-out-next.tar.gz"
             ),
             forkUrls
         )

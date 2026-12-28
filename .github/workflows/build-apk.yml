@@ -99,6 +99,23 @@ jobs:
             app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+      - name: Publish rolling web-out-next asset on ST-android
+        if: (inputs.st_branch == 'next' || inputs.st_branch == '') && hashFiles('app/src/main/assets/node_payload/web_out.tar.gz') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp -f app/src/main/assets/node_payload/web_out.tar.gz out/web-out-next.tar.gz
+          TAG="web-out-next"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/web-out-next.tar.gz --clobber
+          else
+            gh release create "$TAG" out/web-out-next.tar.gz \
+              --prerelease \
+              --title "Prebuilt Static Web UI (next)" \
+              --notes "Prebuilt static web/out bundle for Shad1OwO/SillyTavern \`next\` branch, used by ST-android for on-device branch switching."
+          fi
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         id: release

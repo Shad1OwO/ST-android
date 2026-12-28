@@ -476,12 +476,17 @@ class NodePayload(private val context: Context) {
                     }
                 }
 
-                // 4. Ensure npm is available
+                // 4. Ensure npm and Node binary are available
                 onProgress("Preparing npm…")
                 val npmCli = ensureNpmExtracted()
                 val nodeBin = findNodeBin()
 
-                // 5. npm install
+                // 5. Apply self-contained Android compatibility patches (static web/out adapter + isomorphic-git)
+                onProgress("Applying Android compatibility patches…")
+                val compatLog = File(paths.logsDir.also { it.mkdirs() }, "compat_patch.log")
+                applyAndroidCompatPatches(stRoot, nodeBin, compatLog)
+
+                // 6. npm install
                 onProgress("Installing dependencies (npm install)…")
                 val npmLog = File(paths.logsDir.also { it.mkdirs() }, "npm_install.log")
                 runNpmInstall(stRoot, nodeBin, npmCli, npmLog)
@@ -649,6 +654,56 @@ class NodePayload(private val context: Context) {
             }
         } catch (e: java.io.IOException) {
             throw IllegalStateException("Unable to read ZIP file: ${e.message}", e)
+        }
+    }
+
+    private fun applyAndroidCompatPatches(stRoot: File, nodeBin: File, logFile: File) {
+        val compatAssetDir = "node_payload/android_compat"
+        val scriptAsset = "$compatAssetDir/apply_st_android_compat.mjs"
+        if (!assetExists(scriptAsset)) return
+
+        val paths = AppPaths(context)
+        val compatDir = paths.compatDir
+        if (compatDir.exists()) {
+            compatDir.toPath().deleteRecursively()
+        }
+        copyAssetTree(compatAssetDir, compatDir)
+
+        val scriptFile = File(compatDir, "apply_st_android_compat.mjs")
+        if (!scriptFile.exists()) return
+
+        val tmpDir = paths.nodeTmpDir.also { it.mkdirs() }
+        val builder = ProcessBuilder(
+            nodeBin.absolutePath,
+            scriptFile.absolutePath,
+            stRoot.absolutePath
+        )
+        builder.directory(stRoot)
+        builder.environment()["HOME"] = context.filesDir.absolutePath
+        builder.environment()["TMPDIR"] = tmpDir.absolutePath
+        builder.environment()["TMP"] = tmpDir.absolutePath
+        builder.environment()["TEMP"] = tmpDir.absolutePath
+        builder.environment()["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
+        builder.environment()["ST_ANDROID"] = "1"
+        builder.redirectOutput(logFile)
+        builder.redirectErrorStream(true)
+
+        val proc = builder.start()
+        val finished = proc.waitFor(60, TimeUnit.SECONDS)
+        if (!finished) {
+            proc.destroyForcibly()
+            throw IllegalStateException("Android compatibility patcher timed out.")
+        }
+        val exitCode = proc.exitValue()
+        if (exitCode != 0) {
+            val tail = try {
+                logFile.readLines().takeLast(20).joinToString("\n")
+            } catch (_: Exception) {
+                "(no log output)"
+            }
+            throw IllegalStateException(
+                "Android compatibility patcher failed (exit code $exitCode):\n$tail"
+            )
         }
     }
 
