@@ -46,13 +46,14 @@ internal class UpdateManager(
         private const val APP_PREFS_NAME = "updates"
         private const val PREF_AUTO_CHECK = "auto_check"
         private const val PREF_AUTO_OPEN_BROWSER = "auto_open_browser"
+        private const val PREF_USE_BUILTIN_WEBVIEW = "use_builtin_webview"
         private const val PREF_THEME_MODE = "theme_mode"
         private const val PREF_CHANNEL = "channel"
         private const val PREF_FIRST_LAUNCH_MS = "first_launch_ms"
         private const val PREF_AUTO_OPTIN_PROMPT_SHOWN = "auto_optin_prompt_shown"
         private const val PREF_LAST_AUTO_CHECK_MS = "last_auto_check_ms"
         private const val PREF_UPDATE_DISMISSED_UNTIL_MS = "update_dismissed_until_ms"
-        private const val GITHUB_OWNER = "Sanitised"
+        private const val GITHUB_OWNER = "Shad1OwO"
         private const val GITHUB_REPO = "ST-android"
         private const val DOWNLOAD_BUFFER_SIZE = 16 * 1024
         private const val UNKNOWN_LENGTH_PROGRESS_STEP_BYTES = 512L * 1024L
@@ -70,6 +71,9 @@ internal class UpdateManager(
     )
     val autoOpenBrowserWhenReady = mutableStateOf(
         appPrefs.getBoolean(PREF_AUTO_OPEN_BROWSER, true)
+    )
+    val useBuiltInWebView = mutableStateOf(
+        appPrefs.getBoolean(PREF_USE_BUILTIN_WEBVIEW, true)
     )
     val themeMode = mutableStateOf(
         resolveInitialThemeMode()
@@ -109,6 +113,11 @@ internal class UpdateManager(
     fun setAutoOpenBrowserWhenReady(enabled: Boolean) {
         autoOpenBrowserWhenReady.value = enabled
         appPrefs.edit().putBoolean(PREF_AUTO_OPEN_BROWSER, enabled).apply()
+    }
+
+    fun setUseBuiltInWebView(enabled: Boolean) {
+        useBuiltInWebView.value = enabled
+        appPrefs.edit().putBoolean(PREF_USE_BUILTIN_WEBVIEW, enabled).apply()
     }
 
     fun setThemeMode(mode: ThemeMode) {

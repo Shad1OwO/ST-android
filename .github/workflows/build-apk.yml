@@ -5,6 +5,18 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      st_branch:
+        description: 'Shad1OwO/SillyTavern branch to bundle into the APK'
+        type: choice
+        default: 'next'
+        options:
+          - next
+          - uxplus
+      reuse_prebuilt_node:
+        description: 'Reuse prebuilt Node v24.22.1 arm64 binary from Sanitised/ST-android v0.5.1 when cache is cold (avoids ~2.5h Node compile)'
+        type: boolean
+        default: true
 
 jobs:
   build:
@@ -13,10 +25,21 @@ jobs:
       contents: write
 
     steps:
-      - name: Checkout
+      - name: Checkout ST-android
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
+
+      - name: Checkout node submodule
+        run: git submodule update --init --depth 1 node
+
+      - name: Checkout Shad1OwO/SillyTavern (${{ inputs.st_branch || 'next' }})
+        uses: actions/checkout@v4
+        with:
+          repository: Shad1OwO/SillyTavern
+          ref: ${{ inputs.st_branch || 'next' }}
+          path: SillyTavern
+          fetch-depth: 1
 
       - name: Set release version
         if: startsWith(github.ref, 'refs/tags/')
@@ -37,10 +60,23 @@ jobs:
           path: out/android/arm64/node
           key: node-arm64-${{ steps.nodekey.outputs.node_sha }}-${{ hashFiles('tools/patches/*.patch', 'tools/node/scripts/*.sh', 'ci/docker/Dockerfile') }}
 
+      - name: Fetch prebuilt Node.js binary on cold cache (optional)
+        id: prebuilt_node
+        if: steps.nodecache.outputs.cache-hit != 'true' && (inputs.reuse_prebuilt_node == true || github.event_name != 'workflow_dispatch')
+        run: |
+          set -euo pipefail
+          mkdir -p out/android/arm64 /tmp/upstream_apk
+          curl -fsSL "https://github.com/Sanitised/ST-android/releases/download/v0.5.1/ST-android-0.5.1.apk" -o /tmp/upstream_apk/st.apk
+          unzip -p /tmp/upstream_apk/st.apk lib/arm64-v8a/libnode.so > out/android/arm64/node
+          chmod +x out/android/arm64/node
+          rm -rf /tmp/upstream_apk
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Build APK (Docker)
         run: bash ci/scripts/build_apk_docker.sh
         env:
-          SKIP_NODE_BUILD: ${{ steps.nodecache.outputs.cache-hit == 'true' && '1' || '' }}
+          ST_BRANCH: ${{ inputs.st_branch || 'next' }}
+          SKIP_NODE_BUILD: ${{ (steps.nodecache.outputs.cache-hit == 'true' || steps.prebuilt_node.outputs.ready == 'true') && '1' || '' }}
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -57,7 +93,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-apk
+          name: app-apk-${{ inputs.st_branch || 'next' }}
           path: |
             out/*.apk
             app/build/outputs/apk/debug/*.apk

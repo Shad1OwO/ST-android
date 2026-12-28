@@ -39,6 +39,8 @@ fun SettingsScreen(
     onAutoCheckChanged: (Boolean) -> Unit,
     autoOpenBrowserEnabled: Boolean,
     onAutoOpenBrowserChanged: (Boolean) -> Unit,
+    useBuiltInWebViewEnabled: Boolean,
+    onUseBuiltInWebViewChanged: (Boolean) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChanged: (ThemeMode) -> Unit,
     isBatteryUnrestricted: Boolean,
@@ -74,6 +76,13 @@ fun SettingsScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 20.dp)
             ) {
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_builtin_webview_title),
+                    subtitle = stringResource(R.string.settings_builtin_webview_subtitle),
+                    checked = useBuiltInWebViewEnabled,
+                    onCheckedChange = onUseBuiltInWebViewChanged
+                )
+                Spacer(modifier = Modifier.height(16.dp))
                 SettingsToggleRow(
                     title = stringResource(R.string.settings_auto_open_title),
                     subtitle = stringResource(R.string.settings_auto_open_subtitle),
@@ -376,6 +385,8 @@ private fun SettingsScreenPreview() {
         onAutoCheckChanged = {},
         autoOpenBrowserEnabled = false,
         onAutoOpenBrowserChanged = {},
+        useBuiltInWebViewEnabled = true,
+        onUseBuiltInWebViewChanged = {},
         themeMode = ThemeMode.AUTO,
         onThemeModeChanged = {},
         isBatteryUnrestricted = false,

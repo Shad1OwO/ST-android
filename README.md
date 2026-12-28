@@ -1,37 +1,35 @@
 # ST-android
 
-SillyTavern runner for Android. Works on device with zero setup. Supports Android 8.0+ and arm64.
+Standalone SillyTavern runner for Android configured for [`Shad1OwO/SillyTavern`](https://github.com/Shad1OwO/SillyTavern) (`next` and `uxplus` branches). Works on device with zero setup and no Termux. Supports Android 8.0+ and `arm64-v8a`.
 
 <img src="pics/ST-android-app-icon-original.svg" alt="App icon" width="120">
 
 <img src="pics/ST-android-screenshot.png" alt="Screenshot" width="300">
 
-This is a personal project and is not affiliated with or endorsed by SillyTavern.
-It is intended primarily for basic on-device chatting. Extensions are not properly supported yet.
+This fork builds on [Sanitised/ST-android](https://github.com/Sanitised/ST-android) and is not affiliated with or endorsed by SillyTavern.
 
 ## Privacy
 
 - No telemetry of any kind.
 - Unlike Termux, the app works in Private Space/Secure Folder/Secondary profiles.
-- Minimal network calls: opt-in GitHub release checks, npm installs, and GitHub downloads for custom ST versions. All other traffic comes from SillyTavern itself.
+- Minimal network calls: opt-in GitHub release checks, npm installs, and GitHub downloads for custom ST versions/branch switching. All other traffic comes from SillyTavern itself.
 - All chats, characters, settings stay local unless you decide to export them manually and share with others.
-- Bundles SillyTavern source code without modifications.
+- Bundles `Shad1OwO/SillyTavern` (`next` with prebuilt static `web/out` by default, or `uxplus` via CI workflow option).
 - Bundles Node.js with minimal patches required to run on Android.
-- Release APKs are built in the pipeline and published automatically through immutable releases.
 
 ## Features
 
-- Runs SillyTavern in one click
-- Properly asks and checks for permissions
-- Has an import/export system; supports the app's own archive format and archives produced by the SillyTavern UI
-- Easily change SillyTavern: any version, branch, repo, or install from a ZIP archive. Not guaranteed to be compatible with something very exotic/outdated.
-- Dark/light mode support
-- Automatically opens the browser
-- Optional access to the SillyTavern data and installation folders through external file managers.
+- Runs SillyTavern in one click (no PC, external server, or Termux required)
+- **Built-in fullscreen WebView** with safe areas, keyboard resize, back-button handling, multi-file uploads (cards, JSON/YAML/CharX, backups), and native `blob:` / HTTP downloads (plus optional external browser mode)
+- **One-tap switching between `next` (Next.js mobile UI) and `uxplus` (classic UX+ UI)** in **Manage ST**, automatically hydrating prebuilt static `web/out` bundles for `next`
+- **Third-party UI extension support** via SillyTavern's `isomorphic-git` backend (no system `git` binary needed)
+- Full import/export backup system (`.tar.gz`, `.tar`, and SillyTavern `.zip` user backups)
+- Dark/light mode support & optional access to SillyTavern data and installation folders via external Android file managers (`DocumentsProvider`)
+- GitHub Actions workflow (`Build APK`) with selectable `st_branch` (`next` / `uxplus`) and Node.js binary caching/reuse
 
 ## Installation
 
-Download the APK from [Releases](https://github.com/Sanitised/ST-android/releases/latest) (allow installs from your browser/files app if Android asks).
+Download the APK from [Releases](https://github.com/Shad1OwO/ST-android/releases/latest) or the GitHub Actions **Build APK** workflow artifacts (allow installs from your browser/files app if Android asks).
 
 ## Transferring data from SillyTavern on Termux/PC
 

@@ -125,5 +125,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("org.apache.commons:commons-compress:1.26.2")
     implementation("org.yaml:snakeyaml:2.2")
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

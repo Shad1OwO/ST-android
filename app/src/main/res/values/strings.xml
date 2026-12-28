@@ -86,6 +86,10 @@
     <string name="manage_loading_refs">Loading refs...</string>
     <string name="manage_more_options_count">More options (%1$d)</string>
     <string name="manage_or_install_from_zip">Or install from ZIP</string>
+    <string name="manage_quick_switch_title">Quick Switch (Shad1OwO/SillyTavern)</string>
+    <string name="manage_quick_switch_description">Switch directly between the redesigned Next.js mobile UI (next) and the classic UX+ UI (uxplus). Your chats, characters, and settings are kept.</string>
+    <string name="manage_quick_switch_next">Install next (Next.js UI)</string>
+    <string name="manage_quick_switch_uxplus">Install uxplus (Classic UX+)</string>
     <string name="manage_quick_picks">Quick picks</string>
     <string name="manage_remove_all_user_data">Hold to Remove All User Data</string>
     <string name="manage_repo_label">Repository (owner/repo)</string>
@@ -106,7 +110,8 @@
     <string name="notification_access_body">Allow notifications so SillyTavern server can keep running in the background. This permission is not used for anything else.</string>
     <string name="notification_access_title">Notification access needed</string>
     <string name="notification_settings">Notification Settings</string>
-    <string name="open_in_browser">Open in Browser</string>
+    <string name="open_in_app">Open SillyTavern</string>
+    <string name="open_in_browser">Open in External Browser</string>
     <string name="percent_value">%1$d%%</string>
     <string name="remove">Remove</string>
     <string name="reset">Reset</string>
@@ -114,8 +119,10 @@
     <string name="saving">Saving...</string>
     <string name="settings_auto_check_subtitle">Checks on app startup, no more than once per day.</string>
     <string name="settings_auto_check_title">Automatically Check for Updates</string>
-    <string name="settings_auto_open_subtitle">When the server is ready, open SillyTavern in your browser for you.</string>
-    <string name="settings_auto_open_title">Open Browser Automatically</string>
+    <string name="settings_auto_open_subtitle">When the server is ready, open SillyTavern automatically.</string>
+    <string name="settings_auto_open_title">Open Automatically When Ready</string>
+    <string name="settings_builtin_webview_title">Use Built-in WebView</string>
+    <string name="settings_builtin_webview_subtitle">Open SillyTavern fullscreen inside this app instead of launching an external browser.</string>
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_auto_label">Automatic</string>
     <string name="settings_theme_light_label">Light</string>
@@ -138,6 +145,7 @@
     <string name="sillytavern_custom_version">SillyTavern (custom version)</string>
     <string name="sillytavern_custom_with_label">SillyTavern (%1$s)</string>
     <string name="sillytavern_label">SillyTavern %1$s</string>
+    <string name="sillytavern_label_with_branch">SillyTavern %1$s (%2$s)</string>
     <string name="sillytavern_unknown">SillyTavern unknown</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
@@ -149,6 +157,12 @@
     <string name="update_headline_downloading">Downloading update %1$s</string>
     <string name="update_headline_ready">New update %1$s is ready.</string>
     <string name="waiting_for_server">Waiting for server...</string>
+    <string name="webview_menu_back_to_launcher">Back to Control Panel</string>
+    <string name="webview_menu_reload">Reload Page</string>
+    <string name="webview_menu_open_external">Open in External Browser</string>
+    <string name="webview_download_saved">Saved %1$s to Downloads.</string>
+    <string name="webview_download_failed">Download failed: %1$s</string>
+    <string name="webview_press_back_again">Press back again to return to the control panel.</string>
 
     <!-- Backup operation cards -->
     <string name="backup_op_exporting_title">Exporting Backup</string>

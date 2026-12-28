@@ -102,6 +102,7 @@ fun ManageStScreen(
     customOperationAnchor: CustomOperationAnchor,
     onCancelCustomOperation: () -> Unit,
     onLoadCustomZip: () -> Unit,
+    onQuickInstallBranch: (String) -> Unit,
     onResetToDefault: () -> Unit,
     externalFileAccessEnabled: Boolean,
     onExternalFileAccessChanged: (Boolean) -> Unit,
@@ -326,6 +327,47 @@ fun ManageStScreen(
                     }
                     Spacer(modifier = Modifier.height(20.dp))
                     Text(
+                        text = stringResource(R.string.manage_quick_switch_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.manage_quick_switch_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { onQuickInstallBranch(StaticWebUiHelper.BRANCH_NEXT) },
+                            enabled = buttonsEnabled,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(text = stringResource(R.string.manage_quick_switch_next))
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        OutlinedButton(
+                            onClick = { onQuickInstallBranch(StaticWebUiHelper.BRANCH_UXPLUS) },
+                            enabled = buttonsEnabled,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(text = stringResource(R.string.manage_quick_switch_uxplus))
+                        }
+                    }
+                    if (showCustomOperationCard && customOperationAnchor == CustomOperationAnchor.QUICK_SWITCH) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        CustomSourceDownloadCard(
+                            visible = true,
+                            title = customOperationTitle,
+                            details = customOperationDetails,
+                            downloadProgressPercent = customOperationProgressPercent,
+                            showCancel = customOperationCancelable,
+                            onCancelDownload = onCancelCustomOperation
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Text(
                         text = stringResource(R.string.manage_install_from_github),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
@@ -465,7 +507,7 @@ fun ManageStScreen(
                     InstructionStep(
                         "1",
                         stringResource(R.string.manage_zip_step_1),
-                        url = "https://github.com/SillyTavern/SillyTavern"
+                        url = "https://github.com/Shad1OwO/SillyTavern"
                     )
                     InstructionStep("2", stringResource(R.string.manage_zip_step_2))
                     InstructionStep("3", stringResource(R.string.manage_zip_step_3))
@@ -686,6 +728,7 @@ private fun ManageStScreenPreview() {
         customOperationAnchor = CustomOperationAnchor.GITHUB_INSTALL,
         onCancelCustomOperation = {},
         onLoadCustomZip = {},
+        onQuickInstallBranch = {},
         onResetToDefault = {},
         externalFileAccessEnabled = true,
         onExternalFileAccessChanged = {},

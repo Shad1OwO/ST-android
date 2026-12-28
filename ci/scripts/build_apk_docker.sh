@@ -45,6 +45,12 @@ fi
 if [ -n "${SKIP_NODE_BUILD:-}" ]; then
   DOCKER_ENV_ARGS+=(-e "SKIP_NODE_BUILD=${SKIP_NODE_BUILD}")
 fi
+if [ -n "${ST_BRANCH:-}" ]; then
+  DOCKER_ENV_ARGS+=(-e "ST_BRANCH=${ST_BRANCH}")
+fi
+if [ -n "${SKIP_WEB_BUILD:-}" ]; then
+  DOCKER_ENV_ARGS+=(-e "SKIP_WEB_BUILD=${SKIP_WEB_BUILD}")
+fi
 
 docker run --rm \
   -u "$(id -u):$(id -g)" \

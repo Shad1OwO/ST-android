@@ -39,7 +39,7 @@ internal class CustomInstallManager(
 ) {
     companion object {
         private const val TAG = "CustomInstall"
-        private const val DEFAULT_CUSTOM_ST_REPO = "SillyTavern/SillyTavern"
+        private const val DEFAULT_CUSTOM_ST_REPO = StaticWebUiHelper.DEFAULT_ST_REPO
         private const val MAX_GITHUB_PAGES = 5
         private const val MAX_FEATURED_REFS = 6
         private const val DOWNLOAD_BUFFER_SIZE = 16 * 1024
@@ -202,6 +202,45 @@ internal class CustomInstallManager(
         }
     }
 
+    fun installQuickBranch(branchName: String) {
+        if (isDownloadingCustomSource.value) return
+        customInstallValidationMessage.value = ""
+        if (getBusyOperation() != null) {
+            postUserMessage(s(R.string.custom_wait_for_operation))
+            return
+        }
+        val parts = StaticWebUiHelper.DEFAULT_ST_REPO.split("/")
+        val owner = parts[0]
+        val repo = parts[1]
+
+        customSourceDownloadJob?.cancel()
+        setBusyOperation(BusyOperation.DOWNLOADING_CUSTOM_SOURCE)
+        isDownloadingCustomSource.value = true
+        startCustomOperationCard(
+            title = s(R.string.custom_op_installing_title),
+            details = s(R.string.custom_op_downloading, GithubRefType.BRANCH.storageValue, branchName),
+            progressPercent = 0,
+            cancelable = true,
+            anchor = CustomOperationAnchor.QUICK_SWITCH
+        )
+
+        customSourceDownloadJob = scope.launch {
+            val resolvedSha = withContext(Dispatchers.IO) {
+                runCatching {
+                    val body = githubApiGet("https://api.github.com/repos/$owner/$repo/branches/${Uri.encode(branchName)}")
+                    JSONObject(body).optJSONObject("commit")?.optString("sha", "")?.trim()?.ifBlank { null }
+                }.getOrNull()
+            }
+            val selectedRef = SelectedCustomRef(
+                refType = GithubRefType.BRANCH.storageValue,
+                refTypePath = GithubRefType.BRANCH.archivePrefix,
+                refName = branchName,
+                commitSha = resolvedSha
+            )
+            executeGithubRefInstall(owner = owner, repo = repo, selectedRef = selectedRef)
+        }
+    }
+
     fun startCustomRepoInstall() {
         if (isDownloadingCustomSource.value) return
         customInstallValidationMessage.value = ""
@@ -234,20 +273,29 @@ internal class CustomInstallManager(
 
         customSourceDownloadJob = scope.launch {
             val (owner, repo) = parsedRepo
-            val safeRepo = "${owner}_${repo}".replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val safeRef = selectedRef.refName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val tempDir = AppPaths(application).updatesDir.also { it.mkdirs() }
-            val zipFile = File(tempDir, "st-src-$safeRepo-$safeRef.zip")
-            val archiveRefName = Uri.encode(selectedRef.refName)
-            val downloadUrl = "https://codeload.github.com/$owner/$repo/zip/refs/${selectedRef.refTypePath}/$archiveRefName"
+            executeGithubRefInstall(owner = owner, repo = repo, selectedRef = selectedRef)
+        }
+    }
 
-            try {
-                withContext(Dispatchers.IO) {
-                    downloadCustomSourceZip(
-                        downloadUrl = downloadUrl,
-                        outputFile = zipFile
-                    ) { downloadedBytes, totalBytes ->
-                        withContext(Dispatchers.Main) {
+    private suspend fun executeGithubRefInstall(
+        owner: String,
+        repo: String,
+        selectedRef: SelectedCustomRef
+    ) {
+        val safeRepo = "${owner}_${repo}".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeRef = selectedRef.refName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val tempDir = AppPaths(application).updatesDir.also { it.mkdirs() }
+        val zipFile = File(tempDir, "st-src-$safeRepo-$safeRef.zip")
+        val archiveRefName = Uri.encode(selectedRef.refName)
+        val downloadUrl = "https://codeload.github.com/$owner/$repo/zip/refs/${selectedRef.refTypePath}/$archiveRefName"
+
+        try {
+            withContext(Dispatchers.IO) {
+                downloadCustomSourceZip(
+                    downloadUrl = downloadUrl,
+                    outputFile = zipFile
+                ) { downloadedBytes, totalBytes ->
+                    withContext(Dispatchers.Main) {
                             val progress = if (totalBytes != null && totalBytes > 0L) {
                                 ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
                             } else {
@@ -318,7 +366,6 @@ internal class CustomInstallManager(
                 isDownloadingCustomSource.value = false
                 setBusyOperation(null)
             }
-        }
     }
 
     fun cancelCustomSourceDownload() {
@@ -532,10 +579,12 @@ internal class CustomInstallManager(
             }
         }
 
+        add(GithubRefType.BRANCH, StaticWebUiHelper.BRANCH_NEXT)
+        add(GithubRefType.BRANCH, StaticWebUiHelper.BRANCH_UXPLUS)
         add(GithubRefType.BRANCH, "staging")
         add(GithubRefType.BRANCH, "release")
         add(GithubRefType.BRANCH, defaultBranch)
-        for (tag in tagNames.take(3)) {
+        for (tag in tagNames.take(2)) {
             add(GithubRefType.TAG, tag)
         }
         if (featured.size < MAX_FEATURED_REFS) {
@@ -555,14 +604,19 @@ internal class CustomInstallManager(
     }
 
     private fun branchSortRank(name: String, defaultBranch: String?): Int {
-        if (!defaultBranch.isNullOrBlank() && name == defaultBranch) return 2
         return when (name) {
-            "staging" -> 0
-            "release" -> 1
-            "main" -> 3
-            "master" -> 4
-            "develop" -> 5
-            else -> 10
+            StaticWebUiHelper.BRANCH_NEXT -> 0
+            StaticWebUiHelper.BRANCH_UXPLUS -> 1
+            "staging" -> 2
+            "release" -> 3
+            else -> if (!defaultBranch.isNullOrBlank() && name == defaultBranch) {
+                4
+            } else when (name) {
+                "main" -> 5
+                "master" -> 6
+                "develop" -> 7
+                else -> 10
+            }
         }
     }
 

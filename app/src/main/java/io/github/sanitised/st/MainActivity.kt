@@ -170,9 +170,15 @@ class MainActivity : ComponentActivity() {
         }.getOrElse { getString(R.string.unknown) }
         val bundledInfo = NodePayload(this).readManifestInfo()
         val stLabel = bundledInfo?.let {
+            val baseVersion = when {
+                !it.stVersion.isNullOrBlank() -> it.stVersion
+                !it.stCommit.isNullOrBlank() -> it.stCommit
+                else -> null
+            }
             when {
-                !it.stVersion.isNullOrBlank() -> getString(R.string.sillytavern_label, it.stVersion)
-                !it.stCommit.isNullOrBlank() -> getString(R.string.sillytavern_label, it.stCommit)
+                baseVersion != null && !it.stBranch.isNullOrBlank() ->
+                    getString(R.string.sillytavern_label_with_branch, baseVersion, it.stBranch)
+                baseVersion != null -> getString(R.string.sillytavern_label, baseVersion)
                 else -> getString(R.string.sillytavern_unknown)
             }
         } ?: getString(R.string.sillytavern_unknown)
@@ -400,6 +406,8 @@ class MainActivity : ComponentActivity() {
                             onAutoCheckChanged = { enabled -> viewModel.setAutoCheckForUpdates(enabled) },
                             autoOpenBrowserEnabled = viewModel.autoOpenBrowserWhenReady.value,
                             onAutoOpenBrowserChanged = { enabled -> viewModel.setAutoOpenBrowserWhenReady(enabled) },
+                            useBuiltInWebViewEnabled = viewModel.useBuiltInWebView.value,
+                            onUseBuiltInWebViewChanged = { enabled -> viewModel.setUseBuiltInWebView(enabled) },
                             themeMode = themeMode,
                             onThemeModeChanged = { mode -> viewModel.setThemeMode(mode) },
                             isBatteryUnrestricted = batteryUnrestrictedState.value,
@@ -469,6 +477,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 )
                             },
+                            onQuickInstallBranch = { branch -> viewModel.installQuickBranch(branch) },
                             onResetToDefault = { pendingDialogState.value = PendingDialog.ResetToDefault },
                             externalFileAccessEnabled = viewModel.externalFileAccessEnabled.value,
                             onExternalFileAccessChanged = { enabled ->
@@ -491,7 +500,15 @@ class MainActivity : ComponentActivity() {
                             busyMessage = viewModel.busyMessage,
                             onStart = { startNode() },
                             onStop = { stopNode() },
-                            onOpen = { openNodeUi(statusState.value.port) },
+                            onOpen = {
+                                if (viewModel.useBuiltInWebView.value) {
+                                    openInAppWebView(statusState.value.port)
+                                } else {
+                                    openNodeUi(statusState.value.port)
+                                }
+                            },
+                            onOpenExternalBrowser = { openNodeUi(statusState.value.port) },
+                            useBuiltInWebView = viewModel.useBuiltInWebView.value,
                             autoOpenBrowserWhenReady = viewModel.autoOpenBrowserWhenReady.value,
                             autoOpenBrowserTriggeredForCurrentRun = autoOpenBrowserTriggeredForCurrentRun.value,
                             onAutoOpenBrowserTriggered = { autoOpenBrowserTriggeredForCurrentRun.value = true },
@@ -663,6 +680,13 @@ class MainActivity : ComponentActivity() {
     private fun stopNode() {
         val intent = Intent(this, NodeService::class.java).apply { action = NodeService.ACTION_STOP }
         startService(intent)
+    }
+
+    private fun openInAppWebView(port: Int) {
+        val intent = Intent(this, StWebViewActivity::class.java).apply {
+            putExtra(StWebViewActivity.EXTRA_PORT, port)
+        }
+        startActivity(intent)
     }
 
     private fun openNodeUi(port: Int) {

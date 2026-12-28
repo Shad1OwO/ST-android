@@ -8,6 +8,8 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.file.LinkOption
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
@@ -36,6 +38,7 @@ class NodePayload(private val context: Context) {
         val payloadVersion: String?,
         val stVersion: String?,
         val stCommit: String?,
+        val stBranch: String? = null,
         val nodeVersion: String?,
         val nodeCommit: String?,
         val nodeTag: String?,
@@ -237,6 +240,7 @@ class NodePayload(private val context: Context) {
                 payloadVersion = json.optString("payload_version", "").ifBlank { null },
                 stVersion = json.optString("st_version", "").ifBlank { null },
                 stCommit = json.optString("st_commit", "").ifBlank { null },
+                stBranch = json.optString("st_branch", "").ifBlank { null },
                 nodeVersion = json.optString("node_version", "").ifBlank { null },
                 nodeCommit = json.optString("node_commit", "").ifBlank { null },
                 nodeTag = json.optString("node_tag", "").ifBlank { null },
@@ -461,12 +465,22 @@ class NodePayload(private val context: Context) {
                     )
                 }
 
-                // 3. Ensure npm is available
+                // 3. Hydrate static web/out UI if this branch uses the Next.js frontend
+                if (File(stRoot, "web/package.json").exists()) {
+                    // Never ship web/node_modules or web/.next (native SWC binaries) on Android
+                    File(stRoot, "web/node_modules").takeIf { it.exists() }?.toPath()?.deleteRecursively()
+                    File(stRoot, "web/.next").takeIf { it.exists() }?.toPath()?.deleteRecursively()
+                    if (StaticWebUiHelper.needsStaticWebExport(stRoot)) {
+                        ensureStaticWebUi(stRoot, sourceInfo, onProgress)
+                    }
+                }
+
+                // 4. Ensure npm is available
                 onProgress("Preparing npm…")
                 val npmCli = ensureNpmExtracted()
                 val nodeBin = findNodeBin()
 
-                // 4. npm install
+                // 5. npm install
                 onProgress("Installing dependencies (npm install)…")
                 val npmLog = File(paths.logsDir.also { it.mkdirs() }, "npm_install.log")
                 runNpmInstall(stRoot, nodeBin, npmCli, npmLog)
@@ -631,6 +645,148 @@ class NodePayload(private val context: Context) {
             }
         } catch (e: java.io.IOException) {
             throw IllegalStateException("Unable to read ZIP file: ${e.message}", e)
+        }
+    }
+
+    private fun ensureStaticWebUi(
+        stRoot: File,
+        sourceInfo: CustomInstallInfo?,
+        onProgress: (String) -> Unit
+    ) {
+        val webOutDest = File(stRoot, "web/out")
+        val tmpRoot = AppPaths(context).tmpDir.also { it.mkdirs() }
+        val stageDir = File(tmpRoot, "web_out_stage")
+        val downloadFile = File(tmpRoot, "web_out_download.tar.gz")
+
+        try {
+            // 1. Try downloading prebuilt static web/out from GitHub Releases
+            val candidateUrls = StaticWebUiHelper.candidateDownloadUrls(
+                repo = sourceInfo?.repo,
+                refName = sourceInfo?.refName
+            )
+            var hydrated = false
+            for (url in candidateUrls) {
+                onProgress("Downloading prebuilt web UI…")
+                if (tryDownloadUrlToFile(url, downloadFile)) {
+                    if (stageDir.exists()) stageDir.toPath().deleteRecursively()
+                    stageDir.mkdirs()
+                    runCatching {
+                        downloadFile.inputStream().use { input ->
+                            extractTarStream(input, isGzip = true, destDir = stageDir)
+                        }
+                        val foundOut = StaticWebUiHelper.findExtractedWebOutDir(stageDir)
+                        if (foundOut != null) {
+                            installExtractedWebOut(foundOut, webOutDest)
+                            hydrated = true
+                        }
+                    }
+                    if (hydrated) break
+                }
+            }
+
+            // 2. Fallback to bundled web_out.tar.gz asset packaged inside the APK
+            if (!hydrated && assetExists("node_payload/web_out.tar.gz")) {
+                onProgress("Using bundled static web UI…")
+                if (stageDir.exists()) stageDir.toPath().deleteRecursively()
+                stageDir.mkdirs()
+                context.assets.open("node_payload/web_out.tar.gz").use { input ->
+                    extractTarStream(input, isGzip = true, destDir = stageDir)
+                }
+                val foundOut = StaticWebUiHelper.findExtractedWebOutDir(stageDir)
+                if (foundOut != null) {
+                    installExtractedWebOut(foundOut, webOutDest)
+                    hydrated = true
+                }
+            }
+
+            if (!hydrated || !File(webOutDest, "index.html").exists()) {
+                throw IllegalStateException(
+                    "This branch uses the Next.js UI (web/), but no prebuilt static web/out bundle was found. " +
+                        "Publish web-out-next.tar.gz on GitHub Releases or include web/out/ in the ZIP."
+                )
+            }
+        } finally {
+            if (downloadFile.exists()) downloadFile.delete()
+            if (stageDir.exists()) stageDir.toPath().deleteRecursively()
+        }
+    }
+
+    private fun installExtractedWebOut(sourceDir: File, destDir: File) {
+        if (destDir.exists()) {
+            destDir.toPath().deleteRecursively()
+        }
+        destDir.parentFile?.mkdirs()
+        if (!sourceDir.renameTo(destDir)) {
+            sourceDir.copyRecursively(destDir, overwrite = true)
+            sourceDir.toPath().deleteRecursively()
+        }
+    }
+
+    private fun tryDownloadUrlToFile(url: String, outputFile: File): Boolean {
+        return runCatching {
+            if (outputFile.exists()) outputFile.delete()
+            var currentUrl = url
+            var redirects = 0
+            while (redirects < 5) {
+                val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    instanceFollowRedirects = false
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                    setRequestProperty("Accept", "application/octet-stream")
+                    setRequestProperty("User-Agent", "st-android-web-ui")
+                }
+                try {
+                    val code = connection.responseCode
+                    if (code in 300..399) {
+                        val location = connection.getHeaderField("Location")?.trim()
+                        if (location.isNullOrBlank()) return@runCatching false
+                        currentUrl = URL(URL(currentUrl), location).toString()
+                        redirects += 1
+                        continue
+                    }
+                    if (code !in 200..299) {
+                        return@runCatching false
+                    }
+                    outputFile.parentFile?.mkdirs()
+                    connection.inputStream.use { input ->
+                        FileOutputStream(outputFile).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    return@runCatching outputFile.exists() && outputFile.length() > 0L
+                } finally {
+                    connection.disconnect()
+                }
+            }
+            false
+        }.getOrDefault(false)
+    }
+
+    private fun extractTarStream(rawInput: InputStream, isGzip: Boolean, destDir: File) {
+        val stream = if (isGzip) {
+            GZIPInputStream(BufferedInputStream(rawInput))
+        } else {
+            BufferedInputStream(rawInput)
+        }
+        stream.use { input ->
+            TarArchiveInputStream(input).use { tar ->
+                while (true) {
+                    val archiveEntry = tar.nextEntry ?: break
+                    val entry = archiveEntry as? TarArchiveEntry ?: continue
+                    if (entry.name.isNullOrEmpty()) continue
+                    val target = TarUtils.resolveArchiveEntry(destDir, entry)
+                    when {
+                        entry.isDirectory -> target.mkdirs()
+                        entry.isFile -> {
+                            target.parentFile?.mkdirs()
+                            FileOutputStream(target).use { output ->
+                                tar.copyTo(output)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

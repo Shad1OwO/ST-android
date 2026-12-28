@@ -166,6 +166,7 @@ class NodeService : Service() {
             builder.environment()["LD_LIBRARY_PATH"] = applicationInfo.nativeLibraryDir
             builder.environment()["NODE_ENV"] = "production"
             builder.environment()["ST_ANDROID"] = "1"
+            builder.environment()["SILLYTAVERN_GIT_BACKEND"] = "auto"
             builder.redirectOutput(stdout)
             builder.redirectError(stderr)
             val startedProcess = builder.start()

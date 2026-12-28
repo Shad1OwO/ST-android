@@ -35,8 +35,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
 
 @Composable
 fun STAndroidApp(
@@ -45,6 +47,8 @@ fun STAndroidApp(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpen: () -> Unit,
+    onOpenExternalBrowser: () -> Unit,
+    useBuiltInWebView: Boolean,
     autoOpenBrowserWhenReady: Boolean,
     autoOpenBrowserTriggeredForCurrentRun: Boolean,
     onAutoOpenBrowserTriggered: () -> Unit,
@@ -95,7 +99,7 @@ fun STAndroidApp(
                 return@LaunchedEffect
             }
             readyState.value = false
-            val deadline = System.currentTimeMillis() + 60_000L
+            val deadline = System.currentTimeMillis() + 180_000L
             while (status.state == NodeState.RUNNING && !readyState.value && System.currentTimeMillis() < deadline) {
                 val ok = withContext(Dispatchers.IO) {
                     probeServer(status.port)
@@ -317,12 +321,25 @@ fun STAndroidApp(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (status.state == NodeState.RUNNING && !readyState.value) {
-                            stringResource(R.string.waiting_for_server)
-                        } else {
-                            stringResource(R.string.open_in_browser)
+                        text = when {
+                            status.state == NodeState.RUNNING && !readyState.value ->
+                                stringResource(R.string.waiting_for_server)
+                            useBuiltInWebView ->
+                                stringResource(R.string.open_in_app)
+                            else ->
+                                stringResource(R.string.open_in_browser)
                         }
                     )
+                }
+                if (useBuiltInWebView) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = onOpenExternalBrowser,
+                        enabled = canOpen,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(text = stringResource(R.string.open_in_browser))
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -331,6 +348,22 @@ fun STAndroidApp(
 }
 
 private fun probeServer(port: Int): Boolean {
+    // Prefer an HTTP check so Express has finished mounting routes and UI adapters before opening WebView.
+    val httpReady = try {
+        val conn = (URL("http://127.0.0.1:$port/csrf-token").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 500
+            readTimeout = 500
+        }
+        try {
+            conn.responseCode in 200..499
+        } finally {
+            conn.disconnect()
+        }
+    } catch (_: Exception) {
+        false
+    }
+    if (httpReady) return true
     return try {
         Socket().use { socket ->
             socket.connect(InetSocketAddress("127.0.0.1", port), 500)
@@ -350,6 +383,8 @@ private fun STAndroidAppPreview() {
         onStart = {},
         onStop = {},
         onOpen = {},
+        onOpenExternalBrowser = {},
+        useBuiltInWebView = true,
         autoOpenBrowserWhenReady = false,
         autoOpenBrowserTriggeredForCurrentRun = false,
         onAutoOpenBrowserTriggered = {},

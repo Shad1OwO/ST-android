@@ -67,6 +67,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val autoCheckForUpdates: MutableState<Boolean> = updateManager.autoCheckForUpdates
     val autoOpenBrowserWhenReady: MutableState<Boolean> = updateManager.autoOpenBrowserWhenReady
+    val useBuiltInWebView: MutableState<Boolean> = updateManager.useBuiltInWebView
     val themeMode: MutableState<ThemeMode> = updateManager.themeMode
     val updateChannel: MutableState<UpdateChannel> = updateManager.updateChannel
     val isCheckingForUpdates: MutableState<Boolean> = updateManager.isCheckingForUpdates
@@ -126,6 +127,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         customInstallManager.loadCustomRepoRefs()
     }
 
+    fun installQuickBranch(branchName: String) {
+        customInstallManager.installQuickBranch(branchName)
+    }
+
     fun startCustomRepoInstall() {
         customInstallManager.startCustomRepoInstall()
     }
@@ -149,6 +154,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoOpenBrowserWhenReady(enabled: Boolean) {
         updateManager.setAutoOpenBrowserWhenReady(enabled)
+    }
+
+    fun setUseBuiltInWebView(enabled: Boolean) {
+        updateManager.setUseBuiltInWebView(enabled)
     }
 
     fun setThemeMode(mode: ThemeMode) {

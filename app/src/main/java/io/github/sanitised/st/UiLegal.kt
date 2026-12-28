@@ -57,11 +57,11 @@ fun LegalScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(text = stringResource(R.string.legal_links_title), style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = { onOpenUrl("https://github.com/Sanitised/ST-android") }) {
+                Button(onClick = { onOpenUrl("https://github.com/Shad1OwO/ST-android") }) {
                     Text(text = stringResource(R.string.legal_link_st_android))
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = { onOpenUrl("https://github.com/SillyTavern/SillyTavern") }) {
+                Button(onClick = { onOpenUrl("https://github.com/Shad1OwO/SillyTavern") }) {
                     Text(text = stringResource(R.string.legal_link_sillytavern))
                 }
                 Spacer(modifier = Modifier.height(8.dp))

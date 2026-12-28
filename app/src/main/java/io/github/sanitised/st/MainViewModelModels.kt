@@ -10,6 +10,7 @@ internal enum class BusyOperation {
 }
 
 enum class CustomOperationAnchor {
+    QUICK_SWITCH,
     GITHUB_INSTALL,
     ZIP_INSTALL,
     RESET_TO_BUNDLED
